@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How Many Are Left?</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --panel:#0f1a3a;
+    --accent:#6ee7ff;
+    --accent2:#9cff6e;
+    --danger:#ff7b7b;
+    --ok:#8affb3;
+    --ink:#ebf4ff;
+    --muted:#a9b8e8;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background: radial-gradient(1200px 800px at 50% -10%, #15224f, var(--bg));
+    color:var(--ink);
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px;}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  h1{
+    margin:0;font-weight:800;letter-spacing:.3px;
+    font-size: clamp(28px, 4vw, 44px);
+    background: linear-gradient(100deg, var(--accent) 0%, #8ff0ff 40%, #e2ff9c 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow: 0 0 18px rgba(110,231,255,.25);
+  }
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{
+    appearance:none;border:none;cursor:pointer;
+    padding:12px 16px;border-radius:14px;font-weight:700;letter-spacing:.2px;
+    color:#051023;background:var(--accent);box-shadow:0 8px 24px rgba(110,231,255,.25);
+    transition:.15s transform, .15s box-shadow, .15s opacity;
+    font-size:16px;
+  }
+  .btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(110,231,255,.35)}
+  .btn.secondary{background:#c6d4ff}
+  .btn.ghost{background:transparent;color:var(--ink);outline:1px solid #324081}
+  .btn.small{padding:10px 12px;border-radius:12px;font-size:14px}
+  .panel{
+    background: linear-gradient(180deg, #101d45, #0b1433);
+    border:1px solid #213072;border-radius:22px;padding:22px;
+    box-shadow:0 12px 40px rgba(8,19,60,.6), inset 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1 1 auto}
+  .prompt{font-size: clamp(22px, 3.2vw, 36px);line-height:1.25;text-wrap:balance;}
+  .muted{color:var(--muted)}
+  .big-num{font-weight:800;color:#c9ff8f}
+  .inputRow{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap;}
+  input[type="number"], input[type="text"]{
+    background:#0c1a3d;border:1px solid #2b3a7a;color:var(--ink);
+    padding:14px 16px;border-radius:14px;min-width:180px;font-size:20px;
+    outline:none;box-shadow: inset 0 0 0 2px rgba(255,255,255,.02);
+  }
+  .status{min-height:28px;margin-top:8px;font-weight:700;letter-spacing:.2px;text-shadow:0 0 14px rgba(255,255,255,.08);}
+  .status.ok{color:var(--ok)}
+  .status.err{color:var(--danger)}
+  .explain{margin-top:8px;color:#d6e3ff;font-size:18px}
+  .settings{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:14px}
+  .settings input{width:90px;padding:10px 12px;font-size:16px}
+  .chip{padding:8px 10px;border-radius:10px;background:#122056;border:1px solid #2a3a85;color:#cfe1ff;font-weight:700;font-size:13px;}
+  .divider{height:1px;background:linear-gradient(90deg, transparent, #2b3a7a, transparent);margin:16px 0}
+  .modeTabs{display:flex;gap:8px;margin-top:6px}
+  .tab{padding:10px 14px;border-radius:12px;font-weight:800;letter-spacing:.3px;cursor:pointer;background:#16245a;border:1px solid #2a3a85;color:#bfe6ff;}
+  .tab.active{background:var(--accent2);color:#072012;border-color:#a9ff7a;box-shadow:0 8px 18px rgba(156,255,110,.25)}
+  .worksheet{display:none}
+  .ws-controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .q{font-size: clamp(22px, 2.6vw, 34px);line-height:1.3;padding:14px 14px;margin:10px 0;border-radius:16px;background: #0e1a40; border:1px solid #27357a;}
+  .answer{margin-top:6px;font-size:20px;color:#c7ffd1;font-weight:700;display:none;}
+  .wsTitle{font-size: clamp(24px, 3vw, 38px);font-weight:800;margin:6px 0 4px}
+  .flash{animation: flash .7s ease}
+  @keyframes flash{
+    0%{box-shadow:0 0 0 0 rgba(110,231,255,0)}
+    60%{box-shadow:0 0 0 14px rgba(110,231,255,0)}
+    100%{box-shadow:0 0 0 0 rgba(110,231,255,0)}
+  }
+  .footerNote{margin-top:18px;color:#91a6e6;font-size:12px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>How Many Are Left?</h1>
+      <div class="toolbar">
+        <button id="toGame" class="btn small">Game Mode</button>
+        <button id="toWorksheet" class="btn small secondary">Worksheet Mode</button>
+      </div>
+    </header>
+
+    <!-- GAME MODE -->
+    <section id="game" class="panel">
+      <div class="modeTabs">
+        <span class="tab active" id="tabGame">Game</span>
+        <span class="tab" id="tabWorksheet">Worksheet</span>
+      </div>
+      <div class="divider"></div>
+
+      <div class="prompt" id="prompt">Loading…</div>
+
+      <div class="inputRow">
+        <label class="chip" for="answer">Your answer</label>
+        <input id="answer" type="number" inputmode="numeric" placeholder="Type a whole number…" />
+        <button id="check" class="btn">Check</button>
+        <button id="next" class="btn ghost">Next</button>
+      </div>
+
+      <div id="status" class="status"></div>
+      <div id="explain" class="explain"></div>
+
+      <div class="divider"></div>
+      <div class="settings">
+        <span>Range:</span>
+        <label>Total min <input id="minTotal" type="number" value="10" min="1" /></label>
+        <label>Total max <input id="maxTotal" type="number" value="100" min="1" /></label>
+        <button id="regen" class="btn small secondary">Regenerate</button>
+      </div>
+    </section>
+
+    <!-- WORKSHEET MODE -->
+    <section id="worksheet" class="panel worksheet">
+      <div class="modeTabs">
+        <span class="tab" id="tabGame2">Game</span>
+        <span class="tab active" id="tabWorksheet2">Worksheet</span>
+      </div>
+      <div class="divider"></div>
+
+      <div class="row ws-controls">
+        <div class="grow">
+          <div class="wsTitle">Worksheet: How Many Are Left?</div>
+          <div class="muted">Choose the number of problems to generate for projection or printing.</div>
+        </div>
+        <button class="btn" data-ws="5">Generate 5</button>
+        <button class="btn" data-ws="10">Generate 10</button>
+        <button class="btn" data-ws="15">Generate 15</button>
+        <button id="revealAll" class="btn secondary">Reveal All Answers</button>
+        <button id="backToGame" class="btn ghost">Back to Game</button>
+      </div>
+
+      <div id="wsContainer"></div>
+      <div class="footerNote">Totals are whole numbers between 10 and 100. No trick cases—there is always a positive number “left”.</div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  // -------------------- Data --------------------
+  const items = [
+    "marble","grape","cherry","raisin","toy car","pencil","sticker","coin","book","block",
+    "bead","shell","button","crayon","eraser","balloon","card","bookmark","stamp","marker"
+  ];
+  const colors = [
+    "red","blue","yellow","green","purple","orange","pink","black","white","silver","gold","brown"
+  ];
+
+  // -------------------- Helpers --------------------
+  const recentItems = [];
+  const RECENT_LIMIT = 5;
+
+  const el = id => document.getElementById(id);
+  const $prompt = el('prompt');
+  const $answer = el('answer');
+  const $check = el('check');
+  const $next = el('next');
+  const $status = el('status');
+  const $explain = el('explain');
+  const $minTotal = el('minTotal');
+  const $maxTotal = el('maxTotal');
+  const $regen = el('regen');
+
+  const $game = el('game');
+  const $worksheet = el('worksheet');
+  const $toGame = el('toGame');
+  const $toWorksheet = el('toWorksheet');
+  const $tabGame = el('tabGame');
+  const $tabWorksheet = el('tabWorksheet');
+  const $tabGame2 = el('tabGame2');
+  const $tabWorksheet2 = el('tabWorksheet2');
+
+  const $wsContainer = el('wsContainer');
+  const $revealAll = el('revealAll');
+  const $backToGame = el('backToGame');
+
+  let current = null;
+
+  function rndInt(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function pick(array, avoidSet = new Set()){
+    const opts = array.filter(x=>!avoidSet.has(x));
+    // Fallback if avoidSet removed all options
+    const pool = opts.length ? opts : array;
+    return pool[rndInt(0, pool.length-1)];
+  }
+  function pluralize(item, n){
+    if(n===1) return item;
+    if(item.endsWith("y") && !"aeiou".includes(item.at(-2)||"")){
+      return item.slice(0,-1)+"ies";
+    }
+    if(item.endsWith("ch")) return item+"es";
+    return item+"s";
+  }
+  function chooseItem(){
+    const avoid = new Set(recentItems);
+    const choice = pick(items, avoid);
+    recentItems.push(choice);
+    if(recentItems.length>RECENT_LIMIT) recentItems.shift();
+    return choice;
+  }
+
+  // -------------------- Game Problem --------------------
+  function generateProblem(){
+    let minT = parseInt($minTotal.value)||10;
+    let maxT = parseInt($maxTotal.value)||100;
+    if(minT<1) minT=1;
+    if(maxT<minT) maxT=minT;
+    const total = rndInt(minT, maxT);
+
+    const p1 = rndInt(1, Math.max(1, total-2));
+    const p2 = rndInt(1, Math.max(1, total-p1-1));
+    const remainder = total - (p1 + p2);
+
+    const item = chooseItem();
+    const c1 = pick(colors);
+    const c2 = pick(colors, new Set([c1]));
+    const c3 = pick(colors, new Set([c1,c2]));
+    const itemPlural = pluralize(item, total);
+
+    const textPrompt = `There are ${total} ${itemPlural}. ${p1} are ${c1}, ${p2} are ${c2}, and the rest are ${c3}. How many ${itemPlural} are ${c3}?`;
+
+    current = { total, p1, p2, remainder, item, itemPlural, c1, c2, c3, textPrompt };
+    renderProblem();
+  }
+
+  function renderProblem(){
+    if(!current) return;
+    $prompt.textContent = current.textPrompt;
+    $status.textContent = '';
+    $status.className = 'status';
+    $explain.textContent = '';
+    $answer.value = '';
+    $answer.focus();
+    flash($prompt);
+  }
+
+  function checkAnswer(){
+    if(!current) return;
+    const val = ($answer.value||'').trim();
+    if(val===''){ showErr('Type your answer.'); return; }
+    if(!/^-?\d+$/.test(val)){ showErr('Please enter a whole number.'); return; }
+    const guess = parseInt(val,10);
+    if(guess === current.remainder){
+      $status.textContent = 'Correct!';
+      $status.className = 'status ok';
+      $explain.innerHTML = `Remaining = Total − Known parts = ${current.total} − (${current.p1} + ${current.p2}) = <b>${current.remainder}</b>.`;
+    }else{
+      $status.textContent = 'Not quite. Try again.';
+      $status.className = 'status err';
+      $explain.textContent = `Hint: compute ${current.total} − (${current.p1} + ${current.p2}).`;
+    }
+  }
+
+  function showErr(msg){
+    $status.textContent = msg;
+    $status.className = 'status err';
+  }
+
+  function flash(node){
+    node.classList.remove('flash');
+    void node.offsetWidth;
+    node.classList.add('flash');
+  }
+
+  // -------------------- Worksheet --------------------
+  function buildWSProblem(){
+    const total = rndInt(10,100);
+    const p1 = rndInt(1, Math.max(1,total-2));
+    const p2 = rndInt(1, Math.max(1,total-p1-1));
+    const remainder = total - (p1+p2);
+    const item = chooseItem();
+    const c1 = pick(colors);
+    const c2 = pick(colors, new Set([c1]));
+    const c3 = pick(colors, new Set([c1,c2]));
+    const itemPlural = pluralize(item, total);
+    const text = `There are ${total} ${itemPlural}. ${p1} are ${c1}, ${p2} are ${c2}, and the rest are ${c3}. How many ${itemPlural} are ${c3}?`;
+    return { text, ans: remainder };
+  }
+
+  function makeWorksheet(n){
+    $wsContainer.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for(let i=1;i<=n;i++){
+      const prob = buildWSProblem();
+      const q = document.createElement('div');
+      q.className = 'q';
+      q.innerHTML = `<div><b>${i}.</b> ${prob.text}</div><div class="answer">Answer: ${prob.ans}</div>`;
+      frag.appendChild(q);
+    }
+    $wsContainer.appendChild(frag);
+    flash($wsContainer);
+  }
+
+  // -------------------- Mode Switching (robust) --------------------
+  function showGame(){
+    $game.style.display = 'block';
+    $worksheet.style.display = 'none';
+    $tabGame.classList.add('active');
+    $tabWorksheet.classList.remove('active');
+    $tabGame2.classList.add('active');
+    $tabWorksheet2.classList.remove('active');
+    $answer.focus();
+  }
+
+  function showWorksheet(){
+    $game.style.display = 'none';
+    $worksheet.style.display = 'block';
+    $tabGame.classList.remove('active');
+    $tabWorksheet.classList.add('active');
+    $tabGame2.classList.remove('active');
+    $tabWorksheet2.classList.add('active');
+    // Always ensure content is present when entering Worksheet Mode
+    if(!$wsContainer.children.length){
+      makeWorksheet(10);
+    }
+  }
+
+  // -------------------- Events --------------------
+  $check.addEventListener('click', checkAnswer);
+  $next.addEventListener('click', generateProblem);
+  $regen.addEventListener('click', generateProblem);
+  $answer.addEventListener('keydown', e=>{ if(e.key==='Enter'){ checkAnswer(); } });
+
+  // Top buttons
+  $toGame.addEventListener('click', showGame);
+  $toWorksheet.addEventListener('click', ()=>{
+    showWorksheet();
+    // Force-generate a fresh set each time you click the header button
+    makeWorksheet(10);
+  });
+
+  // Tabs in both sections
+  $tabGame.addEventListener('click', showGame);
+  $tabWorksheet.addEventListener('click', ()=>{
+    showWorksheet();
+    makeWorksheet(10);
+  });
+  $tabGame2.addEventListener('click', showGame);
+  $tabWorksheet2.addEventListener('click', ()=>{
+    showWorksheet();
+    makeWorksheet(10);
+  });
+
+  // Worksheet controls
+  document.querySelectorAll('[data-ws]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const n = parseInt(btn.getAttribute('data-ws'),10);
+      makeWorksheet(n);
+    });
+  });
+  $revealAll.addEventListener('click', ()=>{
+    $wsContainer.querySelectorAll('.answer').forEach(a=>a.style.display='block');
+  });
+  $backToGame.addEventListener('click', showGame);
+
+  // -------------------- Init --------------------
+  // Make sure game shows first and worksheet is hidden
+  $game.style.display = 'block';
+  $worksheet.style.display = 'none';
+  generateProblem();
+})();
+</script>
+</body>
+</html>
